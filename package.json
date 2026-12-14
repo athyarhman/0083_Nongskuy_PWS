@@ -1,0 +1,47 @@
+{
+  "name": "0083_nongskuy_pws",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nongskuy REST API - Final Project Pengembangan Web Service (Node.js, Express, Sequelize, PostgreSQL, JWT, Swagger, Vercel)",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "db:setup": "node scripts/setup-db.js",
+    "db:seed": "node scripts/seed.js",
+    "db:reset": "node scripts/setup-db.js && node scripts/seed.js",
+    "smoke-test": "node scripts/smoke-test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "express",
+    "sequelize",
+    "postgresql",
+    "jwt",
+    "swagger",
+    "vercel",
+    "nongskuy"
+  ],
+  "author": "Gardian Athoya Rahman - 20240140083",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "joi": "^17.13.3",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "pg": "^8.13.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.5",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
