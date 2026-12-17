@@ -83,6 +83,7 @@ module.exports = (sequelize, DataTypes) => {
       },
     },
     {
+      sequelize,
       tableName: 'users',
       underscored: true,
       timestamps: true,

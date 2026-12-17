@@ -56,6 +56,7 @@ module.exports = (sequelize, DataTypes) => {
       },
     },
     {
+      sequelize,
       tableName: 'reviews',
       underscored: true,
       timestamps: true,

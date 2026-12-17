@@ -58,6 +58,7 @@ module.exports = (sequelize, DataTypes) => {
       },
     },
     {
+      sequelize,
       tableName: 'plan_participants',
       underscored: true,
       timestamps: false,

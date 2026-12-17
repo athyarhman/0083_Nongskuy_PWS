@@ -102,6 +102,7 @@ module.exports = (sequelize, DataTypes) => {
       },
     },
     {
+      sequelize,
       tableName: 'cafes',
       underscored: true,
       timestamps: true,

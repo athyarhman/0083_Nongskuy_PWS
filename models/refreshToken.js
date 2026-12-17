@@ -48,6 +48,7 @@ module.exports = (sequelize, DataTypes) => {
       },
     },
     {
+      sequelize,
       tableName: 'refresh_tokens',
       underscored: true,
       timestamps: true,
