@@ -61,12 +61,12 @@ module.exports = (sequelize, DataTypes) => {
       underscored: true,
       timestamps: true,
       indexes: [
-        { name: 'idx_reviews_cafe', fields: ['cafeId'] },
-        { name: 'idx_reviews_user', fields: ['userId'] },
+        { name: 'idx_reviews_cafe', fields: ['cafe_id'] },
+        { name: 'idx_reviews_user', fields: ['user_id'] },
         {
           name: 'reviews_cafe_id_user_id_key',
           unique: true,
-          fields: ['cafeId', 'userId'],
+          fields: ['cafe_id', 'user_id'],
         },
       ],
     },

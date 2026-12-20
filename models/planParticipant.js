@@ -63,12 +63,12 @@ module.exports = (sequelize, DataTypes) => {
       underscored: true,
       timestamps: false,
       indexes: [
-        { name: 'idx_participants_plan', fields: ['planId'] },
-        { name: 'idx_participants_user', fields: ['userId'] },
+        { name: 'idx_participants_plan', fields: ['plan_id'] },
+        { name: 'idx_participants_user', fields: ['user_id'] },
         {
           name: 'plan_participants_plan_id_user_id_key',
           unique: true,
-          fields: ['planId', 'userId'],
+          fields: ['plan_id', 'user_id'],
         },
       ],
     },

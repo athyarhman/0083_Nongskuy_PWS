@@ -96,10 +96,10 @@ module.exports = (sequelize, DataTypes) => {
       underscored: true,
       timestamps: true,
       indexes: [
-        { name: 'idx_plans_host', fields: ['hostId'] },
-        { name: 'idx_plans_cafe', fields: ['cafeId'] },
+        { name: 'idx_plans_host', fields: ['host_id'] },
+        { name: 'idx_plans_cafe', fields: ['cafe_id'] },
         { name: 'idx_plans_status', fields: ['status'] },
-        { name: 'idx_plans_scheduled', fields: ['scheduledAt'] },
+        { name: 'idx_plans_scheduled', fields: ['scheduled_at'] },
       ],
     },
   );

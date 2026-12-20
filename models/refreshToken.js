@@ -54,7 +54,7 @@ module.exports = (sequelize, DataTypes) => {
       timestamps: true,
       createdAt: true,
       updatedAt: false,
-      indexes: [{ name: 'idx_refresh_tokens_user', fields: ['userId'] }],
+      indexes: [{ name: 'idx_refresh_tokens_user', fields: ['user_id'] }],
     },
   );
 
