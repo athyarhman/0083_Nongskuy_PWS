@@ -93,8 +93,8 @@ fungsional pada SRS Nongskuy, tanpa menambah fitur di luar cakupan.
 - **Dasbor admin**: `GET /api/stats/summary` berisi ringkasan jumlah data,
   rencana per status, kafe teratas, dan rencana terbaru.
 - **Keamanan & kualitas**: validasi input per field (`400` + `errors[]`),
-  penanganan error terpusat, HTTP status code tepat, rate pembatasan tidak
-  diperlukan, secret melalui environment variable, `.env` tidak di-commit.
+  penanganan error terpusat, HTTP status code tepat, secret melalui environment
+  variable, dan `.env` tidak di-commit.
 - **Dokumentasi & pengujian**: Swagger UI `/api-docs` (OpenAPI 3.0.3, 22 path,
   36 operasi, 53 schema, Bearer auth), `npm run smoke-test` (40 pemeriksaan),
   dan laporan pengujian kasus tepi.
@@ -112,3 +112,196 @@ fungsional pada SRS Nongskuy, tanpa menambah fitur di luar cakupan.
 | Utilitas | `dotenv`, `cors` |
 | Deployment | Vercel Serverless (`@vercel/node`), Supabase (PostgreSQL + Storage), GitHub |
 | Pengujian | `npm run smoke-test` (40 pemeriksaan) + pengujian kasus tepi |
+
+## Arsitektur Backend
+
+```text
+HTTP Request
+   │
+   ▼
+index.js ──► CORS, JSON parser (2 MB), request logger, static /uploads, Swagger UI
+   │
+   ▼
+routes/ ──► middleware/ (authenticate, optionalAuth, requireRole, upload Multer)
+   │
+   ▼
+controllers/ ──► validators/ (validasi input) ──► services/ (aturan bisnis, transaksi)
+   │                                                   │
+   │                                                   ▼
+   │                                               models/ (Sequelize ORM)
+   │                                                   │
+   │                                                   ▼
+   │                                             PostgreSQL (Supabase)
+   │                                                   │
+   │                         services/storage.service.js ──► Supabase Storage / uploads/
+   ▼
+utils/response.js (amplop JSON sukses)   middleware/error.middleware.js (error terpusat)
+```
+
+| Lapisan | Tanggung jawab |
+| --- | --- |
+| `config/` | `config/app.js` membaca environment variable non-database (port, JWT, upload, storage); `config/config.js` konfigurasi Sequelize `development` (`DB_*`) dan `production` (`POSTGRES_URL` + SSL). |
+| `models/` | 6 model Sequelize (`User`, `RefreshToken`, `Cafe`, `HangoutPlan`, `PlanParticipant`, `Review`), asosiasi, index, dan `models/index.js` (instance `sequelize`). |
+| `validators/` | Validator per resource (`auth`, `user`, `cafe`, `plan`, `review`) yang mengembalikan `errors[{ field, message }]`; pesan kesalahan konsisten dalam Bahasa Indonesia. |
+| `utils/` | `ApiError`, `asyncHandler`, `jwt`, `security` (bcrypt, hash SHA-256, token acak), `validate` (helper validasi), `query` (parsing query), `response` (amplop JSON & paginasi), `serializers` (pemetaan snake_case → camelCase). |
+| `middleware/` | `authenticate` & `optionalAuth` (verifikasi JWT + status akun), `requireRole` (RBAC), `upload` (Multer, MIME whitelist, 5 MB, nama acak), `requestLogger`, `notFoundHandler`, `errorHandler`. |
+| `services/` | Logika bisnis: `auth`, `user`, `cafe` (Haversine), `plan` (transaksi & row lock kuota), `review` (recalculate rating), `stats`, `storage` (lokal/Supabase). |
+| `controllers/` | Menerima request tervalidasi, memanggil service, mengirim respons dengan status HTTP dan pesan yang tepat. |
+| `routes/` | Pemetaan endpoint ke middleware dan controller; urutan rute statis (`/nearby`, `/me`) sebelum `/:id`. |
+| `docs/openapi/` | Spesifikasi OpenAPI 3.0.3 modular (`index`, `components`, `helpers`, 7 modul `paths/`) yang disajikan di `/api-docs` dan `/api-docs.json`. |
+| `scripts/` | `setup-db.js` (sync model + CHECK + trigger + verifikasi), `seed.js` (data demo), `smoke-test.js` (40 pemeriksaan). |
+
+## ERD Ringkas
+
+```mermaid
+erDiagram
+    users ||--o{ refresh_tokens : "user_id (CASCADE)"
+    users ||--o{ cafes : "created_by (SET NULL)"
+    users ||--o{ hangout_plans : "host_id (CASCADE)"
+    cafes ||--o{ hangout_plans : "cafe_id (CASCADE)"
+    users ||--o{ plan_participants : "user_id (CASCADE)"
+    hangout_plans ||--o{ plan_participants : "plan_id (CASCADE)"
+    users ||--o{ reviews : "user_id (CASCADE)"
+    cafes ||--o{ reviews : "cafe_id (CASCADE)"
+    hangout_plans |o--o{ reviews : "plan_id (SET NULL)"
+```
+
+| Tabel | Peran | Kolom kunci / constraint |
+| --- | --- | --- |
+| `users` | Akun pengguna & admin | `email` UNIQUE, `role` CHECK `ADMIN/USER`, `is_active`, `password_hash` (bcrypt) |
+| `refresh_tokens` | Sesi refresh token | `token_hash` UNIQUE (SHA-256), `expires_at`, `revoked_at`, FK `user_id` CASCADE |
+| `cafes` | Data kafe & koordinat | CHECK `latitude` (-90..90), `longitude` (-180..180), `price_range` (`MURAH/SEDANG/MAHAL`), `rating_avg`, `rating_count` |
+| `hangout_plans` | Rencana nongkrong | CHECK `max_participants` 2–20, `status` (`OPEN/FULL/CANCELLED/COMPLETED`), `gender_preference` (`ANY/PRIA/WANITA`) |
+| `plan_participants` | Peserta rencana (N:M) | UNIQUE `(plan_id, user_id)`, CHECK `status` (`PENDING/APPROVED/REJECTED/LEFT`), `note` ≤ 255 |
+| `reviews` | Ulasan & rating kafe | UNIQUE `(cafe_id, user_id)`, CHECK `rating` 1–5, `plan_id` opsional (SET NULL) |
+
+Skema lengkap (diagram Mermaid penuh, 12 index bernama, 9 CHECK, 4 trigger
+`updated_at`, 9 foreign key, aturan bisnis, data seed) ada di
+[`docs/ERD.md`](docs/ERD.md).
+
+## Struktur Folder
+
+```text
+0083_Nongskuy_PWS/
+├── index.js                     # Entrypoint Express (app diekspor untuk Vercel)
+├── vercel.json                  # Konfigurasi serverless Vercel (@vercel/node)
+├── package.json                 # Dependensi & script npm
+├── .env.example                 # Contoh environment variable (tanpa kredensial)
+├── .gitignore                   # Mengabaikan .env, node_modules, uploads
+├── config/
+│   ├── app.js                   # Pembaca environment variable aplikasi
+│   └── config.js                # Konfigurasi Sequelize development/production
+├── models/
+│   ├── index.js                 # Instance sequelize + asosiasi model
+│   ├── user.js
+│   ├── refreshToken.js
+│   ├── cafe.js
+│   ├── hangoutPlan.js
+│   ├── planParticipant.js
+│   └── review.js
+├── utils/
+│   ├── ApiError.js
+│   ├── asyncHandler.js
+│   ├── jwt.js
+│   ├── query.js
+│   ├── response.js
+│   ├── security.js
+│   ├── serializers.js
+│   └── validate.js
+├── validators/
+│   ├── auth.validator.js
+│   ├── user.validator.js
+│   ├── cafe.validator.js
+│   ├── plan.validator.js
+│   └── review.validator.js
+├── middleware/
+│   ├── auth.middleware.js
+│   ├── role.middleware.js
+│   ├── upload.middleware.js
+│   ├── requestLogger.middleware.js
+│   └── error.middleware.js
+├── services/
+│   ├── auth.service.js
+│   ├── user.service.js
+│   ├── cafe.service.js
+│   ├── plan.service.js
+│   ├── review.service.js
+│   ├── stats.service.js
+│   └── storage.service.js
+├── controllers/
+│   ├── health.controller.js
+│   ├── auth.controller.js
+│   ├── user.controller.js
+│   ├── cafe.controller.js
+│   ├── plan.controller.js
+│   ├── review.controller.js
+│   └── stats.controller.js
+├── routes/
+│   ├── index.js
+│   ├── health.routes.js
+│   ├── auth.routes.js
+│   ├── user.routes.js
+│   ├── cafe.routes.js
+│   ├── plan.routes.js
+│   ├── review.routes.js
+│   └── stats.routes.js
+├── docs/
+│   ├── openapi/                 # Spesifikasi OpenAPI 3.0.3 modular
+│   ├── ANALISIS_PPT.md
+│   ├── API.md
+│   ├── DEPLOYMENT.md
+│   ├── ERD.md
+│   ├── PENGUJIAN.md
+│   └── USE_CASE.md
+├── scripts/
+│   ├── setup-db.js              # db:setup — sync model + CHECK/trigger/index + verifikasi
+│   ├── seed.js                  # db:seed — 6 user, 12 kafe, 10 rencana, 20 ulasan
+│   └── smoke-test.js            # smoke-test — 40 pemeriksaan API
+└── uploads/
+    └── .gitkeep                 # Folder berkas lokal (driver local)
+```
+
+## Daftar Endpoint
+
+Base URL lokal: `http://localhost:3000/api` · Swagger UI: `http://localhost:3000/api-docs`.
+Rincian parameter, body, schema respons, dan contoh ada di [`docs/API.md`](docs/API.md)
+serta Swagger UI.
+
+| # | Method | Endpoint | Akses | Fungsi |
+| --- | --- | --- | --- | --- |
+| 1 | GET | `/api/health` | Publik | Status server & koneksi database |
+| 2 | POST | `/api/auth/register` | Publik | Registrasi pengguna baru + sesi |
+| 3 | POST | `/api/auth/login` | Publik | Login + sesi |
+| 4 | POST | `/api/auth/refresh` | Refresh token | Rotasi refresh token |
+| 5 | POST | `/api/auth/logout` | Publik | Cabut refresh token |
+| 6 | GET | `/api/auth/me` | Bearer | Profil pengguna saat ini |
+| 7 | PATCH | `/api/auth/me` | Bearer | Ubah nama/telepon/bio |
+| 8 | POST | `/api/auth/me/avatar` | Bearer | Unggah foto profil (multipart, field `avatar`) |
+| 9 | POST | `/api/auth/change-password` | Bearer | Ganti password + cabut semua sesi |
+| 10 | GET | `/api/cafes` | Publik | Daftar kafe: cari, filter, urut, paginasi |
+| 11 | GET | `/api/cafes/nearby` | Publik | Kafe dalam radius dari posisi pengguna (Haversine) |
+| 12 | GET | `/api/cafes/:id` | Publik | Detail kafe |
+| 13 | POST | `/api/cafes` | ADMIN | Tambah kafe |
+| 14 | PUT | `/api/cafes/:id` | ADMIN | Ubah kafe (parsial) |
+| 15 | DELETE | `/api/cafes/:id` | ADMIN | Hapus kafe |
+| 16 | GET | `/api/cafes/:id/reviews` | Opsional | Daftar & cari ulasan kafe |
+| 17 | POST | `/api/cafes/:id/reviews` | Bearer | Tulis ulasan kafe (1 ulasan per kafe per pengguna) |
+| 18 | GET | `/api/plans` | Opsional | Daftar rencana: cari, filter, urut, paginasi |
+| 19 | POST | `/api/plans` | Bearer | Buat rencana nongkrong |
+| 20 | GET | `/api/plans/:id` | Opsional | Detail rencana |
+| 21 | PUT | `/api/plans/:id` | Host/ADMIN | Ubah rencana (parsial) |
+| 22 | DELETE | `/api/plans/:id` | Host/ADMIN | Hapus rencana |
+| 23 | PATCH | `/api/plans/:id/status` | Host/ADMIN | Ubah status rencana |
+| 24 | GET | `/api/plans/:id/participants` | Bearer | Daftar peserta (non-host hanya `APPROVED`) |
+| 25 | POST | `/api/plans/:id/participants` | Bearer | Ajukan bergabung (`PENDING`) |
+| 26 | PATCH | `/api/plans/:id/participants/:participantId` | Host/ADMIN | Setujui / tolak peserta |
+| 27 | DELETE | `/api/plans/:id/participants/:participantId` | Peserta/Host/ADMIN | Keluarkan peserta / keluar sendiri |
+| 28 | GET | `/api/reviews/me` | Bearer | Daftar ulasan milik sendiri |
+| 29 | PUT | `/api/reviews/:id` | Pemilik/ADMIN | Ubah ulasan (hitung ulang rating kafe) |
+| 30 | DELETE | `/api/reviews/:id` | Pemilik/ADMIN | Hapus ulasan (hitung ulang rating kafe) |
+| 31 | GET | `/api/users` | ADMIN | Daftar pengguna: cari, filter peran |
+| 32 | POST | `/api/users` | ADMIN | Buat akun pengguna |
+| 33 | GET | `/api/users/:id` | ADMIN | Detail pengguna |
+| 34 | PUT | `/api/users/:id` | ADMIN | Ubah pengguna (termasuk `isActive`, `role`) |
+| 35 | DELETE | `/api/users/:id` | ADMIN | Hapus pengguna (tidak boleh akun sendiri) |
+| 36 | GET | `/api/stats/summary` | ADMIN | Ringkasan dasbor admin |
