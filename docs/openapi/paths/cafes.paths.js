@@ -30,6 +30,7 @@ module.exports = {
       description:
         'Endpoint publik. Pencarian `q` mencocokkan nama/alamat/kecamatan. Bila `lat` & `lng` dikirim, ' +
         'setiap kafe menyertakan `distanceKm` dan pengurutan `distance` dihitung dengan rumus Haversine di database.',
+      security: [],
       parameters: cafeQueryParams(),
       responses: {
         200: success('CafeListEnvelope', 'Daftar kafe berhasil dimuat'),
@@ -70,6 +71,7 @@ module.exports = {
       description:
         'Endpoint publik berbasis lokasi. Mengembalikan kafe dengan jarak ≤ `radiusKm` dari `lat`/`lng`, ' +
         'diurutkan dari yang terdekat. Default radius 25 km, limit 20 (maksimal 50).',
+      security: [],
       parameters: [
         queryParam('lat', 'Lintang pengguna (-90..90). **Wajib**.', { type: 'number', minimum: -90, maximum: 90 }, -7.7829),
         queryParam('lng', 'Bujur pengguna (-180..180). **Wajib**.', { type: 'number', minimum: -180, maximum: 180 }, 110.3671),
@@ -92,6 +94,7 @@ module.exports = {
       tags: ['Cafes'],
       summary: 'Detail satu kafe',
       description: 'Endpoint publik. Sertakan `lat` & `lng` untuk mendapatkan `distanceKm`.',
+      security: [],
       parameters: [
         param('IdParam'),
         queryParam('lat', 'Lintang pengguna (-90..90), opsional.', { type: 'number', minimum: -90, maximum: 90 }, -7.7829),

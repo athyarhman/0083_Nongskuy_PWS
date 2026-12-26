@@ -10,6 +10,7 @@ module.exports = {
       description:
         'Mengembalikan status server sekaligus membuktikan koneksi ke PostgreSQL (`SELECT NOW()`). ' +
         'Endpoint publik tanpa autentikasi.',
+      security: [],
       responses: {
         200: success('HealthEnvelope', 'Server hidup dan database terhubung.'),
         500: error('ServerError'),

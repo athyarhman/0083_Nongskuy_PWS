@@ -12,6 +12,7 @@ module.exports = {
       description:
         'Membuat akun baru dengan peran USER lalu langsung menerbitkan pasangan access token (15 menit) ' +
         'dan refresh token (7 hari, hash SHA-256 disimpan di tabel refresh_tokens).',
+      security: [],
       requestBody: jsonBody('RegisterRequest', {
         name: 'Rani Puspita',
         email: 'rani@nongskuy.id',
@@ -35,6 +36,7 @@ module.exports = {
       description:
         'Memeriksa email & password (bcrypt). Akun dengan `isActive = false` ditolak dengan 403. ' +
         'Setiap login membuat sesi baru (baris refresh_tokens baru).',
+      security: [],
       requestBody: jsonBody('LoginRequest', {
         email: 'gardian@nongskuy.id',
         password: 'Gardian123',
@@ -56,6 +58,7 @@ module.exports = {
       description:
         'Refresh token lama dicabut lalu sesi baru diterbitkan. Memakai ulang token yang sudah dicabut ' +
         'atau token bertanda tangan valid yang tidak dikenali akan mencabut seluruh sesi pengguna tersebut.',
+      security: [],
       requestBody: jsonBody('RefreshRequest', {
         refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
       }),
@@ -73,6 +76,7 @@ module.exports = {
       tags: ['Auth'],
       summary: 'Logout dan cabut refresh token',
       description: 'Mencabut refresh token yang dikirim pada body. Bila body kosong, tetap membalas sukses.',
+      security: [],
       requestBody: optionalJsonBody('LogoutRequest', {
         refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
       }),
