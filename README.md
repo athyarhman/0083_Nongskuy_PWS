@@ -305,3 +305,190 @@ serta Swagger UI.
 | 34 | PUT | `/api/users/:id` | ADMIN | Ubah pengguna (termasuk `isActive`, `role`) |
 | 35 | DELETE | `/api/users/:id` | ADMIN | Hapus pengguna (tidak boleh akun sendiri) |
 | 36 | GET | `/api/stats/summary` | ADMIN | Ringkasan dasbor admin |
+
+## Cara Menjalankan di Lokal
+
+### Prasyarat
+
+- **Node.js ≥ 18** dan npm.
+- **PostgreSQL** berjalan di komputer (default `localhost:5432`). Database
+  `nongskuy` tidak perlu dibuat manual — `npm run db:setup` membuatnya bila
+  belum ada.
+- Git (opsional untuk clone).
+
+### Langkah
+
+```powershell
+# 1) Masuk ke folder project
+cd "C:\Users\FSOS\Documents\Default Project\0083_Nongskuy_PWS"
+
+# 2) Pasang dependensi
+npm install
+
+# 3) Salin konfigurasi contoh lalu sesuaikan kredensial PostgreSQL lokal
+Copy-Item .env.example .env
+notepad .env
+
+# 4) Buat database + tabel + index + CHECK + trigger, lalu isi data demo
+npm run db:setup
+npm run db:seed
+#    (atau sekaligus: npm run db:reset)
+
+# 5) Jalankan server (port 3000)
+npm start
+```
+
+Buka:
+
+- Swagger UI: <http://localhost:3000/api-docs>
+- OpenAPI JSON: <http://localhost:3000/api-docs.json>
+- Health check: <http://localhost:3000/api/health>
+
+Contoh isi `.env` lokal (jangan di-commit):
+
+```dotenv
+NODE_ENV=development
+PORT=3000
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_USER=postgres
+DB_PASS=postgres
+DB_DATABASE=nongskuy
+DB_DIALECT=postgres
+JWT_ACCESS_SECRET=rahasia-access-lokal-yang-panjang
+JWT_REFRESH_SECRET=rahasia-refresh-lokal-yang-berbeda
+JWT_ACCESS_EXPIRES=15m
+JWT_REFRESH_DAYS=7
+PUBLIC_BASE_URL=
+UPLOAD_DIR=uploads
+STORAGE_DRIVER=local
+```
+
+### Environment Variable
+
+| Variabel | Default / Contoh | Wajib | Keterangan |
+| --- | --- | --- | --- |
+| `NODE_ENV` | `development` | tidak | `production` dipakai di Vercel (mengaktifkan `POSTGRES_URL`, SSL, dan mewajibkan JWT secret). |
+| `PORT` | `3000` | tidak | Port server lokal. |
+| `DB_HOST` | `127.0.0.1` | development | Host PostgreSQL lokal. |
+| `DB_PORT` | `5432` | development | Port PostgreSQL lokal. |
+| `DB_USER` | `postgres` | development | Pengguna PostgreSQL lokal. |
+| `DB_PASS` | `postgres` (contoh) | development | Password PostgreSQL lokal; sesuaikan dengan milikmu. |
+| `DB_DATABASE` | `nongskuy` | development | Nama database (dibuat otomatis oleh `db:setup` bila belum ada). |
+| `DB_DIALECT` | `postgres` | tidak | Dialek Sequelize. |
+| `POSTGRES_URL` | `postgresql://...pooler.supabase.com:5432/postgres?sslmode=require` | production | Connection string Supabase (mode production). |
+| `JWT_ACCESS_SECRET` | string acak panjang | production | Secret access token; di production wajib diisi. |
+| `JWT_REFRESH_SECRET` | string acak panjang (berbeda) | production | Secret refresh token; di production wajib diisi. |
+| `JWT_ACCESS_EXPIRES` | `15m` | tidak | Umur access token. |
+| `JWT_REFRESH_DAYS` | `7` | tidak | Umur refresh token (hari). |
+| `PUBLIC_BASE_URL` | kosong | tidak | Basis URL avatar driver `local`; mis. `http://10.0.2.2:3000` untuk emulator Android. |
+| `UPLOAD_DIR` | `uploads` | tidak | Folder berkas lokal (driver `local`). |
+| `STORAGE_DRIVER` | `local` | tidak | `local` atau `supabase` (wajib `supabase` di Vercel). |
+| `SUPABASE_URL` | `https://<ref>.supabase.co` | jika `supabase` | Project URL Supabase. |
+| `SUPABASE_SERVICE_ROLE_KEY` | `eyJ...` | jika `supabase` | Service role key (rahasia). |
+| `SUPABASE_BUCKET` | `nongskuy` | tidak | Nama bucket Storage publik. |
+
+`.env` sudah masuk `.gitignore`; repositori hanya menyimpan `.env.example`
+tanpa kredensial asli.
+
+### Script npm
+
+| Perintah | Fungsi |
+| --- | --- |
+| `npm start` | Menjalankan server (`node index.js`) pada port `3000`. |
+| `npm run dev` | Menjalankan server dengan `nodemon` (auto-reload). |
+| `npm run db:setup` | Membuat database (development) lalu `sequelize.sync({ force: true })`, menambahkan 9 CHECK, `set_updated_at()`, 4 trigger, default timestamp, dan memverifikasi 12 index. |
+| `npm run db:seed` | Mengosongkan tabel (`TRUNCATE ... RESTART IDENTITY CASCADE`) lalu mengisi data demo dalam satu transaksi. |
+| `npm run db:reset` | `db:setup` dilanjutkan `db:seed`. |
+| `npm run smoke-test` | Menjalankan 40 pemeriksaan API terhadap server yang aktif (`SMOKE_BASE_URL`, default `http://127.0.0.1:3000/api`). |
+
+> **Perhatian:** `db:setup` / `db:reset` menghapus lalu membangun ulang seluruh
+> tabel. Jangan dijalankan pada database yang datanya ingin dipertahankan.
+
+### Akun Demo (Hasil `npm run db:seed`)
+
+| Peran | Nama | Email | Password |
+| --- | --- | --- | --- |
+| ADMIN | Admin Nongskuy | `admin@nongskuy.id` | `Admin123` |
+| USER | Gardian Athoya Rahman | `gardian@nongskuy.id` | `Gardian123` |
+| USER | Sinta Maharani | `sinta@nongskuy.id` | `Sinta123` |
+| USER | Bagas Prakoso | `bagas@nongskuy.id` | `Bagas123` |
+| USER | Nabila Rahmawati | `nabila@nongskuy.id` | `Nabila123` |
+| USER | Rangga Wijaya | `rangga@nongskuy.id` | `Rangga123` |
+
+Data seed lain: 12 kafe di Yogyakarta, 10 rencana nongkrong (8 `OPEN`,
+1 `FULL`, 1 `COMPLETED`), 15 peserta, dan 20 ulasan.
+
+## Cara Menggunakan API
+
+### Alur di Swagger UI
+
+1. Buka `http://localhost:3000/api-docs` (atau `https://<domain-vercel>/api-docs`).
+2. Jalankan **Auth → `POST /api/auth/login`** dengan akun demo di atas.
+3. Salin `data.accessToken` dari respons.
+4. Klik tombol **Authorize** di kanan atas, tempel token (tanpa kata `Bearer`),
+   lalu klik **Authorize**.
+5. Seluruh endpoint bergembok dapat diuji dengan **Try it out → Execute**.
+   Endpoint publik tetap dapat dipanggil tanpa token; endpoint terproteksi tanpa
+   token tetap membalas `401`.
+
+### Contoh dengan curl
+
+```bash
+# 1) Login sebagai pengguna
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"gardian@nongskuy.id","password":"Gardian123"}'
+
+# 2) Cari kafe terdekat dari titik UGM (endpoint publik)
+curl "http://localhost:3000/api/cafes/nearby?lat=-7.7829&lng=110.3671&radiusKm=25&limit=5"
+
+# 3) Buat rencana nongkrong (ganti <ACCESS_TOKEN>)
+curl -X POST http://localhost:3000/api/plans \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Nongkrong sore di Moka","description":"Ngobrol santai","cafeId":3,"scheduledAt":"2026-12-29T10:00:00.000Z","maxParticipants":4,"genderPreference":"ANY"}'
+
+# 4) Unggah foto profil (multipart, field avatar)
+curl -X POST http://localhost:3000/api/auth/me/avatar \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -F "avatar=@foto.jpg"
+
+# 5) Refresh token
+curl -X POST http://localhost:3000/api/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{"refreshToken":"<REFRESH_TOKEN>"}'
+```
+
+Format respons seragam:
+
+```json
+{ "success": true, "message": "Daftar kafe berhasil dimuat", "data": [], "meta": {} }
+{ "success": false, "message": "Data kafe belum valid", "errors": [{ "field": "name", "message": "..." }] }
+```
+
+Base URL untuk aplikasi Android: `http://10.0.2.2:3000/api` (emulator, lokal)
+atau `https://<domain-vercel>/api` (produksi). Panduan lengkap parameter, body,
+dan status code ada di [`docs/API.md`](docs/API.md) dan Swagger UI.
+
+## Pengujian
+
+```powershell
+# Pastikan database sudah di-seed dan server berjalan (npm start)
+npm run smoke-test
+```
+
+Hasil pengujian terakhir di lingkungan lokal:
+
+| Pengujian | Hasil |
+| --- | --- |
+| `npm run db:setup` (skema + verifikasi) | Lulus — 6 tabel, 12 index bernama, 9 CHECK, 4 trigger, 9 FK |
+| `npm run db:seed` | Lulus — 6 user, 12 kafe, 10 rencana, 15 peserta, 20 ulasan |
+| `npm run smoke-test` | **40/40 lulus** (health, auth, rotasi refresh token, RBAC, CRUDS kafe/rencana/peserta/ulasan/pengguna, statistik, validasi) |
+| Kasus tepi (ad-hoc) | **113/113 lulus** (validasi, 401/403/404/409, upload avatar, ganti password, visibilitas peserta, kuota, rating ulang, filter, dsb.) |
+| Uji konkurensi kuota | Lulus — dua persetujuan bersamaan: satu `200`, satu `409`, `approvedCount` tetap sesuai kuota |
+| OpenAPI | 22 path, 36 operasi, 53 schema, 263 `$ref` valid, `bearerAuth` |
+
+Rincian lengkap ada di [`docs/PENGUJIAN.md`](docs/PENGUJIAN.md). Untuk menguji
+server online, arahkan `SMOKE_BASE_URL` ke URL Vercel (lihat
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).
