@@ -12,11 +12,5 @@
       "src": "/(.*)",
       "dest": "index.js"
     }
-  ],
-  "functions": {
-    "index.js": {
-      "maxDuration": 15,
-      "memory": 512
-    }
-  }
+  ]
 }
