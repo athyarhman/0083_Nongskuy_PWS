@@ -4,7 +4,6 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
-const swaggerUi = require('swagger-ui-express');
 
 const appConfig = require('./config/app');
 const apiRoutes = require('./routes');
@@ -32,22 +31,41 @@ if (!useCloudStorage) {
   app.use('/uploads', express.static(uploadDir));
 }
 
-// Dokumentasi API interaktif (Swagger UI) dan spesifikasi OpenAPI mentah.
+// Dokumentasi API interaktif (Swagger UI via CDN agar berjalan stabil di Vercel)
+// dan spesifikasi OpenAPI mentah.
+const SWAGGER_UI_CDN = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0';
+const swaggerDocsHtml = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Nongskuy API Docs</title>
+  <link rel="stylesheet" href="${SWAGGER_UI_CDN}/swagger-ui.css" />
+  <link rel="icon" type="image/png" href="${SWAGGER_UI_CDN}/favicon-32x32.png" sizes="32x32" />
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="${SWAGGER_UI_CDN}/swagger-ui-bundle.js"></script>
+  <script src="${SWAGGER_UI_CDN}/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function () {
+      SwaggerUIBundle({
+        url: '/api-docs.json',
+        dom_id: '#swagger-ui',
+        presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+        layout: 'StandaloneLayout',
+        persistAuthorization: true,
+        displayRequestDuration: true,
+        docExpansion: 'none',
+        filter: true,
+        tagsSorter: 'alpha',
+      });
+    };
+  </script>
+</body>
+</html>`;
+
 app.get('/api-docs.json', (req, res) => res.json(openapiSpec));
-app.use(
-  '/api-docs',
-  swaggerUi.serve,
-  swaggerUi.setup(openapiSpec, {
-    customSiteTitle: 'Nongskuy API Docs',
-    swaggerOptions: {
-      persistAuthorization: true,
-      displayRequestDuration: true,
-      docExpansion: 'none',
-      filter: true,
-      tagsSorter: 'alpha',
-    },
-  }),
-);
+app.get(['/api-docs', '/api-docs/'], (req, res) => res.type('html').send(swaggerDocsHtml));
 
 // Halaman informasi singkat di akar domain.
 app.get('/', (req, res) =>
