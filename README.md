@@ -492,3 +492,145 @@ Hasil pengujian terakhir di lingkungan lokal:
 Rincian lengkap ada di [`docs/PENGUJIAN.md`](docs/PENGUJIAN.md). Untuk menguji
 server online, arahkan `SMOKE_BASE_URL` ke URL Vercel (lihat
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).
+
+## Deployment (Ringkas)
+
+Konfigurasi produksi sudah tersedia di repositori:
+
+- `vercel.json` — build `@vercel/node` dari `index.js`, rewrite seluruh rute
+  ke Express, `module.exports = app` (server hanya `listen` saat dijalankan
+  langsung).
+- `config/config.js` — mode `production` memakai `POSTGRES_URL` + SSL
+  (`rejectUnauthorized: false`) dan pool kecil untuk serverless; `models/index.js`
+  menghapus parameter `sslmode` agar kompatibel dengan `pg` di Vercel.
+- `services/storage.service.js` — driver `supabase` (Multer `memoryStorage` →
+  Supabase Storage → URL publik) untuk lingkungan serverless yang filesystem-nya
+  read-only; driver `local` untuk pengembangan.
+- `config/app.js` — mode production mewajibkan `JWT_ACCESS_SECRET` dan
+  `JWT_REFRESH_SECRET`.
+
+Ringkasan langkah (panduan rinci di [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)):
+
+1. **GitHub** — buat repositori `0083_Nongskuy_PWS`, tambahkan remote, lalu
+   push riwayat commit secara bertahap tanpa squash/force-push.
+2. **Supabase PostgreSQL** — buat project, salin connection string pooler ke
+   `POSTGRES_URL`, jalankan `npm run db:setup` dan `npm run db:seed` dengan
+   `NODE_ENV=production` dari komputer lokal (hanya saat inisialisasi/reset).
+3. **Supabase Storage** — buat bucket publik `nongskuy` untuk foto profil.
+4. **Vercel** — import repositori, isi environment variable
+   `NODE_ENV=production`, `POSTGRES_URL`, `JWT_ACCESS_SECRET`,
+   `JWT_REFRESH_SECRET`, `STORAGE_DRIVER=supabase`, `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET=nongskuy`, lalu deploy.
+5. **Verifikasi online** — cek `/api/health`, buka `/api-docs`, uji alur
+   **Authorize**, unggah avatar, dan jalankan
+   `SMOKE_BASE_URL=https://<domain-vercel>/api npm run smoke-test`.
+
+| Lingkungan | Server | Database | Berkas avatar |
+| --- | --- | --- | --- |
+| Lokal | `npm start` (`http://localhost:3000`) | PostgreSQL lokal (`DB_*`) | `uploads/` (`STORAGE_DRIVER=local`) |
+| Produksi | Vercel (`index.js`) | Supabase (`POSTGRES_URL`) | Supabase Storage (`STORAGE_DRIVER=supabase`) |
+
+> Deployment online membutuhkan akun GitHub, Supabase, dan Vercel milik
+> mahasiswa. Semua konfigurasi kode sudah siap; ikuti `docs/DEPLOYMENT.md`,
+> lalu isi tautan pada bagian **Tautan Pengumpulan** di atas.
+
+## Keamanan
+
+- Password di-hash dengan **bcrypt 10 salt rounds** dan tidak pernah
+  dikembalikan pada respons API.
+- Access token JWT berumur **15 menit**; refresh token berumur **7 hari**
+  disimpan sebagai **hash SHA-256** di `refresh_tokens`, dirotasi setiap
+  pemakaian, dan dicabut saat logout/ganti password/akun dinonaktifkan.
+- Refresh token bertanda tangan sah yang tidak dikenali di database memicu
+  **pencabutan seluruh sesi** pengguna; pemakaian ulang token yang sudah
+  dicabut ditolak `401` tanpa mengganggu sesi lain.
+- Otorisasi berlapis: **peran** (`ADMIN`/`USER`) di server dan **kepemilikan**
+  data (host rencana, pemilik ulasan, peserta) → `403`.
+- Akun dengan `is_active = false` ditolak saat login (`403`) dan seluruh refresh
+  token-nya dicabut.
+- Validasi input di lapisan validator + `CHECK` constraint database; kesalahan
+  dibalas `400` dengan `errors[{ field, message }]`.
+- Upload avatar dibatasi MIME JPG/PNG/WEBP, maksimal 5 MB, nama berkas acak
+  (nama asli tidak dipakai), dan tidak ada endpoint unggah foto kafe.
+- Semua query memakai Sequelize query builder/binding parameter; ekspresi
+  Haversine hanya memakai koordinat yang sudah divalidasi numerik dan dibatasi
+  rentangnya.
+- Error handler terpusat menerjemahkan `ApiError`, `SequelizeValidationError`,
+  kode PostgreSQL `23505`/`23503`/`22P02`, `MulterError`, JSON rusak, dan
+  payload berlebih; detail internal/stack tidak dikirim di production.
+- Tidak ada kredensial di repositori: `.env` di-`.gitignore`, hanya
+  `.env.example` yang di-commit; mode production mewajibkan secret dari
+  environment variable.
+
+## Log Progress Mingguan
+
+Project dikerjakan bertahap per fitur; riwayat commit lokal dibuat per
+komponen (bukan satu commit sekaligus) dan siap di-push bertahap ke GitHub.
+Perbarui tabel ini setiap minggu selama masa pengerjaan/presentasi.
+
+| Minggu | Fokus | Aktivitas & keluaran | Status |
+| --- | --- | --- | --- |
+| 1 (14–17 Des 2026) | Analisis kebutuhan, perancangan & fondasi backend | Membaca PPT Final Project dan SRS Nongskuy; menelaah kontrak API lama & DTO aplikasi Android; merancang 6 tabel, relasi, 12 index, 9 CHECK, trigger; inisialisasi project `0083_Nongskuy_PWS`, konfigurasi database & aplikasi, model Sequelize + asosiasi, utilitas, validator, middleware (JWT, RBAC, Multer, error handler), service, dan controller | Selesai |
+| 2 (19–22 Des 2026) | Routing, Swagger, skrip database & pengujian | Routes API, dokumentasi OpenAPI 3.0.3 (22 path, 36 operasi, Bearer auth), entrypoint Express + Swagger UI + konfigurasi Vercel, perbaikan index snake_case; `setup-db.js` (sync + CHECK + trigger + verifikasi index), `seed.js` (6 user, 12 kafe, 10 rencana, 15 peserta, 20 ulasan), `smoke-test.js` (40 pemeriksaan); dokumentasi ERD, Use Case, dan Analisis PPT | Selesai |
+| 3 (24–26 Des 2026) | Dokumentasi API, deployment & laporan pengujian | `docs/API.md`, `docs/DEPLOYMENT.md`, perbaikan security OpenAPI, pembaruan analisis, `docs/PENGUJIAN.md` (40 smoke test, 113 kasus tepi, uji konkurensi kuota); README bagian identitas/fitur/teknologi serta arsitektur/ERD/daftar endpoint | Selesai |
+| 4 (27–28 Des 2026) | Penyelesaian README & verifikasi akhir | README cara menjalankan, akun demo, penggunaan API, pengujian, deployment, keamanan, log progress, panduan demo; verifikasi skema database, seed, 40 smoke test, 113 kasus tepi, uji konkurensi kuota, dan OpenAPI | Selesai (lokal) |
+| Lanjutan | Publikasi & presentasi | Push bertahap ke GitHub `0083_Nongskuy_PWS`; setup Supabase (database + bucket Storage); deploy Vercel; isi tautan pengumpulan; latihan demo API & wawancara teknis | Menunggu akun mahasiswa |
+
+> Riwayat commit lokal dibuat bertahap sesuai tahapan di atas. Sesuai arahan
+> PPT, lakukan push ke GitHub secara bertahap (lihat `docs/DEPLOYMENT.md`
+> bagian 3) dan perbarui baris log mingguan ini pada setiap perkembangan
+> berikutnya.
+
+## Panduan Demo & Persiapan Wawancara
+
+Saran alur presentasi 15–30 menit:
+
+1. **Arsitektur (3 menit)** — jelaskan alur
+   `routes → middleware → controllers → services → models (Sequelize) → PostgreSQL`,
+   peran `config/`, `utils/`, `validators/`, dan `docs/openapi/`.
+2. **ERD & basis data (3 menit)** — 6 tabel, 4 entitas utama + 2 pendukung,
+   relasi N:M `plan_participants`, FK CASCADE/SET NULL, CHECK, trigger
+   `updated_at`, 12 index; tunjukkan `docs/ERD.md`.
+3. **Demo Swagger & autentikasi (5 menit)** — buka `/api-docs`, login
+   `gardian@nongskuy.id`, **Authorize**; tunjukkan endpoint tanpa token `401`
+   dan USER ke `/api/users` `403`; login admin lalu `GET /api/users`.
+4. **CRUDS & LBS (5 menit)** — `GET /api/cafes?q=kopi&sort=rating`,
+   `GET /api/cafes/nearby?lat=-7.7829&lng=110.3671`, tambah kafe sebagai admin,
+   cari rencana, buat rencana sebagai `gardian`, lalu `sinta` mengajukan
+   bergabung; tampilkan daftar peserta sebagai host (`PENDING`,
+   `canManage=true`) dan sebagai non-host (hanya `APPROVED`); setujui peserta
+   sampai status `FULL`; coba persetujuan berikutnya → `409`.
+5. **Ulasan & berkas (3 menit)** — buat/ubah/hapus ulasan dan tunjukkan
+   `ratingAvg`/`ratingCount` berubah; unggah avatar (driver `supabase` bila
+   online) dan buka URL publiknya.
+6. **Keamanan & pengujian (3 menit)** — rotasi refresh token, token lama `401`,
+   ganti password mencabut sesi, `npm run smoke-test` 40/40, ringkas
+   `docs/PENGUJIAN.md`.
+7. **Deployment & tanya jawab (5–8 menit)** — tunjukkan endpoint online dan
+   Swagger online di Vercel, jelaskan `vercel.json`, `POSTGRES_URL` Supabase,
+   serta `docs/ANALISIS_PPT.md` sebagai pemetaan ketentuan.
+
+## Status Kesesuaian Pengumpulan
+
+| Ketentuan | Status |
+| --- | --- |
+| Backend Node.js + Express.js, PostgreSQL + Sequelize | Selesai |
+| Auth: register, login, access JWT, refresh token (rotasi + reuse detection) | Selesai |
+| Authorization: peran `ADMIN`/`USER` + kepemilikan data | Selesai |
+| Database: 6 tabel (4 entitas utama + 2 pendukung), 9 FK, 12 index, 9 CHECK, 4 trigger | Selesai |
+| 5 fitur CRUDS lengkap (kafe, rencana, peserta, ulasan, pengguna) | Selesai |
+| REST API JSON 36 operasi (35 fitur + health) | Selesai |
+| File storage: unggah avatar + akses berkas, driver lokal & Supabase Storage | Selesai |
+| Validasi input, HTTP status code, error handling terpusat, env tanpa kredensial | Selesai |
+| Swagger UI `/api-docs` (OpenAPI 3.0.3, 36 operasi, Bearer auth) | Selesai |
+| Pengujian: smoke test 40/40, kasus tepi 113/113, konkurensi kuota, verifikasi skema | Selesai |
+| Riwayat commit bertahap ≥ 25 commit di repositori lokal | Selesai (`git log --oneline`) |
+| Dokumentasi: ERD, Use Case, Analisis PPT, API, Pengujian, Deployment, README | Selesai |
+| Push ke GitHub `0083_Nongskuy_PWS` (bertahap) | Perlu akun GitHub — ikuti `docs/DEPLOYMENT.md` |
+| Deploy Vercel + Supabase PostgreSQL + Supabase Storage | Perlu akun Supabase & Vercel — ikuti `docs/DEPLOYMENT.md` |
+| Salin ERD & Use Case ke Google Docs dan ganti tautan placeholder | Perlu akun Google — lihat `docs/ERD.md` & `docs/USE_CASE.md` |
+
+---
+
+Dibuat oleh **Gardian Athoya Rahman (20240140083)** untuk Final Project
+Pengembangan Web Service 2026 — tema Mobile PAM **Nongskuy**.
